@@ -5,6 +5,7 @@ import LoginForm from './components/loginform.vue'
 import Dashboard from './components/Dashboard.vue'
 import UserPage from './components/UserPage.vue'
 import NotificationPage from './components/NotificationPage.vue'
+import SmsPortal from './components/SmsPortal.vue'
 import { authApi, maintenanceApi, userProfileApi } from './services/api.js'
 
 // 响应式数据
@@ -18,6 +19,12 @@ const maintenanceData = ref({ enabled: false, content: '', maintenanceTime: '' }
 // 检查登录状态
 const checkLoginStatus = async () => {
   try {
+    if (window.location.pathname.startsWith('/sms/')) {
+      currentPage.value = 'sms'
+      isLoggedIn.value = false
+      userInfo.value = null
+      return
+    }
     // 从 localStorage 获取登录信息
     const storedToken = localStorage.getItem('token')
     const storedUserInfo = localStorage.getItem('userInfo')
@@ -254,7 +261,7 @@ onMounted(async () => {
 <template>
   <div id="app">
     <!-- 系统维护遮罩层 -->
-    <div v-if="maintenanceData && maintenanceData.enabled && (!isLoggedIn || userInfo?.role !== 'admin') && currentPage !== 'login' && currentPage !== 'dashboard'" class="maintenance-overlay">
+    <div v-if="maintenanceData && maintenanceData.enabled && (!isLoggedIn || userInfo?.role !== 'admin') && currentPage !== 'login' && currentPage !== 'dashboard' && currentPage !== 'sms'" class="maintenance-overlay">
       <div class="maintenance-content">
         <div class="maintenance-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -283,6 +290,10 @@ onMounted(async () => {
     <HomePage 
       v-else-if="currentPage === 'home'" 
       @show-login="showLogin"
+    />
+
+    <SmsPortal
+      v-else-if="currentPage === 'sms'"
     />
     
     <!-- 登录界面 -->

@@ -23,6 +23,44 @@ public class DatabaseInitializer {
         } catch (Exception e) {
             System.err.println("Failed to initialize advanced schema: " + e.getMessage());
         }
+        try {
+            ResourceDatabasePopulator phoneSmsPopulator = new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource("schema-phone-sms.sql"));
+            phoneSmsPopulator.setContinueOnError(true);
+            phoneSmsPopulator.execute(dataSource);
+        } catch (Exception e) {
+            System.err.println("Failed to initialize phone SMS schema: " + e.getMessage());
+        }
+
+        try (java.sql.Connection conn = dataSource.getConnection();
+             java.sql.Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE phone_card_bindings ADD COLUMN membership_days INT NOT NULL DEFAULT 0 AFTER expires_at");
+            System.out.println("Successfully added phone_card_bindings.membership_days column.");
+        } catch (Exception e) {
+            System.out.println("phone_card_bindings.membership_days migration skipped: " + e.getMessage());
+        }
+
+        try (java.sql.Connection conn = dataSource.getConnection();
+             java.sql.Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE phone_card_bindings ADD COLUMN success_count INT NOT NULL DEFAULT 0 AFTER membership_days");
+            System.out.println("Successfully added phone_card_bindings.success_count column.");
+        } catch (Exception e) {
+            System.out.println("phone_card_bindings.success_count migration skipped: " + e.getMessage());
+        }
+
+        try (java.sql.Connection conn = dataSource.getConnection();
+             java.sql.Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE phone_card_bindings ADD COLUMN max_success_count INT NOT NULL DEFAULT 2 AFTER success_count");
+            System.out.println("Successfully added phone_card_bindings.max_success_count column.");
+        } catch (Exception e) {
+            System.out.println("phone_card_bindings.max_success_count migration skipped: " + e.getMessage());
+        }
+
+        try (java.sql.Connection conn = dataSource.getConnection();
+             java.sql.Statement stmt = conn.createStatement()) {
+            stmt.execute("UPDATE phone_card_bindings SET success_count = 1 WHERE status = 'used' AND success_count = 0");
+        } catch (Exception e) {
+            System.out.println("phone_card_bindings success_count backfill skipped: " + e.getMessage());
+        }
         
         // Force update columns to ensure length is sufficient (in case schema.sql didn't run or was old)
         try {

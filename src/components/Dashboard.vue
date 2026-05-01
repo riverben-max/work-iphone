@@ -75,6 +75,10 @@
         @toggle-api-key="handleToggleApiKey"
       />
 
+      <PhoneSmsManagePage
+        v-if="activeTab === 'phone_sms'"
+      />
+
       <!-- 用户管理页面 -->
       <UserManagePage 
         v-if="activeTab === 'users'"
@@ -125,6 +129,7 @@ import SettingsPage from './SettingsPage.vue'
 import NotificationPage from './NotificationPage.vue'
 import MaintenanceAdmin from './MaintenanceAdmin.vue'
 import SystemInfo from './SystemInfo.vue'
+import PhoneSmsManagePage from './PhoneSmsManagePage.vue'
 
 const props = defineProps({
   userInfo: Object

@@ -877,6 +877,112 @@ export const paymentApi = {
   }
 };
 
+export const phoneSmsApi = {
+  async getSettings() {
+    return await apiRequest('/admin/phone-sms/settings');
+  },
+
+  async saveToken(token) {
+    return await apiRequest('/admin/phone-sms/settings/token', {
+      method: 'POST',
+      body: JSON.stringify({ token })
+    });
+  },
+
+  async importPhones(text) {
+    return await apiRequest('/admin/phone-sms/phones/import', {
+      method: 'POST',
+      body: JSON.stringify({ text })
+    });
+  },
+
+  async getPhones(status = '') {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return await apiRequest(`/admin/phone-sms/phones${query}`);
+  },
+
+  async generateBinding(phoneNumberId, membershipDays = 0) {
+    return await apiRequest(`/admin/phone-sms/phones/${phoneNumberId}/generate`, {
+      method: 'POST',
+      body: JSON.stringify({ membershipDays })
+    });
+  },
+
+  async clearCooldown(phoneNumberId) {
+    return await apiRequest(`/admin/phone-sms/phones/${phoneNumberId}/clear-cooldown`, {
+      method: 'POST'
+    });
+  },
+
+  async deletePhone(phoneNumberId) {
+    return await apiRequest(`/admin/phone-sms/phones/${phoneNumberId}`, {
+      method: 'DELETE'
+    });
+  },
+
+  async cleanupConsumedPhones() {
+    return await apiRequest('/admin/phone-sms/phones/consumed', {
+      method: 'DELETE'
+    });
+  },
+
+  async getBindings(limit = 50, offset = 0) {
+    const qs = `?limit=${limit}&offset=${offset}`;
+    return await apiRequest(`/admin/phone-sms/bindings${qs}`);
+  },
+
+  async revokeBinding(bindingId) {
+    return await apiRequest(`/admin/phone-sms/bindings/${bindingId}/revoke`, {
+      method: 'POST'
+    });
+  },
+
+  async deleteBinding(bindingId) {
+    return await apiRequest(`/admin/phone-sms/bindings/${bindingId}`, {
+      method: 'DELETE'
+    });
+  },
+
+  async cleanupTerminalBindings() {
+    return await apiRequest('/admin/phone-sms/bindings/terminal', {
+      method: 'DELETE'
+    });
+  },
+
+  async getAttempts(limit = 50) {
+    return await apiRequest(`/admin/phone-sms/attempts?limit=${limit}`);
+  },
+
+  async getAttemptEvents(attemptId) {
+    return await apiRequest(`/admin/phone-sms/attempts/${attemptId}/events`);
+  },
+
+  async testProvider(phoneNumberId, keyword = '') {
+    return await apiRequest(`/admin/phone-sms/phones/${phoneNumberId}/test-provider`, {
+      method: 'POST',
+      body: JSON.stringify({ keyword })
+    });
+  },
+
+  async getStats() {
+    return await apiRequest('/admin/phone-sms/stats');
+  },
+
+  async getLinkInfo(token) {
+    return await apiRequest(`/sms/${encodeURIComponent(token)}/info`);
+  },
+
+  async start(token) {
+    return await apiRequest(`/sms/${encodeURIComponent(token)}/start`, {
+      method: 'POST'
+    });
+  },
+
+  async getAttempt(token, attemptId) {
+    return await apiRequest(`/sms/${encodeURIComponent(token)}/attempts/${attemptId}`);
+  }
+};
+
 export default {
   authApi,
   monitorApi,
@@ -890,5 +996,6 @@ export default {
   userProfileApi,
   maintenanceApi,
   pricingApi,
-  paymentApi
+  paymentApi,
+  phoneSmsApi
 };

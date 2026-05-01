@@ -43,7 +43,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
           API管理
         </a>
-        <a href="javascript:void(0)" 
+        <a href="javascript:void(0)"
+           :class="{ active: activeTab === 'phone_sms' }"
+           @click="handleTabClick('phone_sms')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+          接码管理
+        </a>
+        <a href="javascript:void(0)"
            :class="{ active: activeTab === 'users' }" 
            @click="handleTabClick('users')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -388,6 +394,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   width: 100%;
   position: fixed;
   top: 0;
@@ -399,7 +406,7 @@ onUnmounted(() => {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 3rem;
+  gap: 1.5rem;
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -428,15 +435,17 @@ onUnmounted(() => {
 
 .nav-menu {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.375rem;
   height: 100%;
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .nav-menu a {
   text-decoration: none;
   color: #6b7280;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.65rem;
   border-radius: 4px;
   transition: all 0.2s ease;
   font-weight: 500;
@@ -533,16 +542,21 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  margin-left: 0.25rem;
+  position: relative;
+  z-index: 1;
 }
 
 .user-dropdown-trigger {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 0.5rem;
   cursor: pointer;
   padding: 0.5rem;
   border-radius: 4px;
   transition: background-color 0.2s;
+  max-width: 168px;
+  min-width: 0;
 }
 
 .user-dropdown-trigger:hover {
@@ -552,6 +566,7 @@ onUnmounted(() => {
 .user-info {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .user-avatar {
@@ -564,6 +579,7 @@ onUnmounted(() => {
   justify-content: center;
   color: #4b5563;
   border: 1px solid #e5e7eb;
+  flex-shrink: 0;
 }
 
 .user-avatar svg {
@@ -575,19 +591,35 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  max-width: 96px;
 }
 
 .username {
+  display: block;
   font-weight: 600;
   color: #111827;
   font-size: 0.9rem;
-  line-height: 1;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-type {
+  display: block;
   font-size: 0.75rem;
   color: #6b7280;
-  line-height: 1;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-dropdown-trigger .el-icon--right {
+  flex-shrink: 0;
 }
 
 .logout-btn {
@@ -621,6 +653,35 @@ onUnmounted(() => {
   }
 }
 
+@media (max-width: 1440px) {
+  .dashboard-header {
+    padding: 0 1rem;
+  }
+
+  .header-left {
+    gap: 1rem;
+  }
+
+  .logo-text {
+    display: none;
+  }
+
+  .nav-menu {
+    gap: 0.25rem;
+  }
+
+  .nav-menu a {
+    padding: 0.45rem 0.55rem;
+    gap: 0.35rem;
+    font-size: 0.86rem;
+  }
+
+  .user-dropdown-trigger {
+    padding: 0.4rem;
+    max-width: 148px;
+  }
+}
+
 .mobile-menu-toggle {
   display: none;
   background: none;
@@ -635,7 +696,7 @@ onUnmounted(() => {
   height: 24px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1320px) {
   .dashboard-header {
     height: 64px;
     padding: 0 1rem;

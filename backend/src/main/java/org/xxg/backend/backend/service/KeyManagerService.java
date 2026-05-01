@@ -26,12 +26,14 @@ public class KeyManagerService {
     private SecretKey aesKey;
     private KeyPair eccKeyPair;
     private String pepper;
-    
+    private String smsTokenKey;
+
     private static final String KEY_DIR = "keys";
     private static final String AES_KEY_FILE = "keys/aes.key";
     private static final String ECC_PUB_FILE = "keys/ecc_pub.key";
     private static final String ECC_PRIV_FILE = "keys/ecc_priv.key";
     private static final String PEPPER_FILE = "keys/pepper.key";
+    private static final String SMS_TOKEN_KEY_FILE = "keys/sms_token.key";
 
     @PostConstruct
     public void init() throws Exception {
@@ -44,6 +46,7 @@ public class KeyManagerService {
         File eccPubFile = new File(ECC_PUB_FILE);
         File eccPrivFile = new File(ECC_PRIV_FILE);
         File pepperFile = new File(PEPPER_FILE);
+        File smsTokenFile = new File(SMS_TOKEN_KEY_FILE);
 
         if (aesFile.exists() && eccPubFile.exists() && eccPrivFile.exists() && pepperFile.exists()) {
             // Load keys
@@ -57,7 +60,7 @@ public class KeyManagerService {
             PublicKey pub = kf.generatePublic(new X509EncodedKeySpec(pubBytes));
             PrivateKey priv = kf.generatePrivate(new PKCS8EncodedKeySpec(privBytes));
             this.eccKeyPair = new KeyPair(pub, priv);
-            
+
             this.pepper = Files.readString(pepperFile.toPath());
         } else {
             // Generate and save keys
@@ -70,6 +73,14 @@ public class KeyManagerService {
             Files.writeString(eccPrivFile.toPath(), Base64.getEncoder().encodeToString(eccKeyPair.getPrivate().getEncoded()));
             Files.writeString(pepperFile.toPath(), this.pepper);
         }
+
+        // SMS token HMAC key 独立管理（与 pepper 隔离），首次启动自动生成
+        if (smsTokenFile.exists()) {
+            this.smsTokenKey = Files.readString(smsTokenFile.toPath());
+        } else {
+            this.smsTokenKey = cryptoUtil.generateSalt();
+            Files.writeString(smsTokenFile.toPath(), this.smsTokenKey);
+        }
     }
 
     public SecretKey getAesKey() {
@@ -79,8 +90,12 @@ public class KeyManagerService {
     public KeyPair getEccKeyPair() {
         return eccKeyPair;
     }
-    
+
     public String getPepper() {
         return pepper;
+    }
+
+    public String getSmsTokenKey() {
+        return smsTokenKey;
     }
 }

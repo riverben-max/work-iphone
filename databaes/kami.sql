@@ -516,3 +516,83 @@ CREATE TABLE `verification_codes`  (
 -- ----------------------------
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ----------------------------
+-- Phone SMS Portal tables
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `phone_numbers` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `phone` varchar(20) NOT NULL,
+  `keyword` varchar(100) NOT NULL DEFAULT '',
+  `status` varchar(32) NOT NULL DEFAULT 'available',
+  `notes` varchar(255) DEFAULT NULL,
+  `reuse_count` int NOT NULL DEFAULT 0,
+  `cooldown_until` datetime DEFAULT NULL,
+  `last_used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_phone_numbers_phone` (`phone`),
+  KEY `idx_phone_numbers_status` (`status`),
+  KEY `idx_phone_numbers_phone` (`phone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `phone_card_bindings` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `card_id` bigint NOT NULL,
+  `phone_number_id` bigint NOT NULL,
+  `token_hash` varchar(128) NOT NULL,
+  `token_suffix` varchar(12) DEFAULT NULL,
+  `status` varchar(32) NOT NULL DEFAULT 'pending',
+  `current_attempt_id` bigint DEFAULT NULL,
+  `expires_at` datetime NOT NULL,
+  `membership_days` int NOT NULL DEFAULT 0,
+  `success_count` int NOT NULL DEFAULT 0,
+  `max_success_count` int NOT NULL DEFAULT 2,
+  `revoked_at` datetime DEFAULT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_phone_card_bindings_token_hash` (`token_hash`),
+  KEY `idx_phone_bindings_card_id` (`card_id`),
+  KEY `idx_phone_bindings_phone_number_id` (`phone_number_id`),
+  KEY `idx_phone_bindings_status` (`status`),
+  KEY `idx_phone_bindings_expires_at` (`expires_at`),
+  CONSTRAINT `fk_phone_bindings_phone` FOREIGN KEY (`phone_number_id`) REFERENCES `phone_numbers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `sms_attempts` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `binding_id` bigint NOT NULL,
+  `status` varchar(32) NOT NULL DEFAULT 'queued',
+  `poll_count` int NOT NULL DEFAULT 0,
+  `sms_content` text,
+  `error_msg` varchar(500) DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `release_result` varchar(500) DEFAULT NULL,
+  `started_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `finished_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_sms_attempts_binding_id` (`binding_id`),
+  KEY `idx_sms_attempts_status` (`status`),
+  KEY `idx_sms_attempts_created_at` (`created_at`),
+  CONSTRAINT `fk_sms_attempts_binding` FOREIGN KEY (`binding_id`) REFERENCES `phone_card_bindings` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `sms_attempt_events` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `attempt_id` bigint NOT NULL,
+  `event_type` varchar(64) NOT NULL,
+  `raw_response` text,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_sms_attempt_events_attempt_id` (`attempt_id`),
+  KEY `idx_sms_attempt_events_event_type` (`event_type`),
+  CONSTRAINT `fk_sms_attempt_events_attempt` FOREIGN KEY (`attempt_id`) REFERENCES `sms_attempts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 迁移脚本：已有库执行此语句补充 membership_days 列
+-- ALTER TABLE phone_card_bindings ADD COLUMN membership_days INT NOT NULL DEFAULT 0 AFTER expires_at;
