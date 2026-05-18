@@ -983,6 +983,98 @@ export const phoneSmsApi = {
   }
 };
 
+export const heroSmsApi = {
+  async getSettings(balance = true) {
+    return await apiRequest(`/admin/hero-sms/settings?balance=${balance ? 'true' : 'false'}`);
+  },
+
+  async getCountries(serviceCode = '') {
+    const query = serviceCode ? `?serviceCode=${encodeURIComponent(serviceCode)}` : '';
+    return await apiRequest(`/admin/hero-sms/countries${query}`);
+  },
+
+  async saveApiKey(apiKey) {
+    return await apiRequest('/admin/hero-sms/settings/api-key', {
+      method: 'POST',
+      body: JSON.stringify({ apiKey })
+    });
+  },
+
+  async saveConfig(serviceCode, countryId) {
+    return await apiRequest('/admin/hero-sms/settings/config', {
+      method: 'POST',
+      body: JSON.stringify({ serviceCode, countryId })
+    });
+  },
+
+  async generateLink(membershipDays = 0) {
+    return await apiRequest('/admin/hero-sms/links/generate', {
+      method: 'POST',
+      body: JSON.stringify({ membershipDays })
+    });
+  },
+
+  async importPurchasedNumber(data) {
+    return await apiRequest('/admin/hero-sms/links/import', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  async getPurchasedNumbers(page = 1, length = 100) {
+    return await apiRequest(`/admin/hero-sms/purchased-numbers?page=${page}&length=${length}`);
+  },
+
+  async resendPurchasedNumber(rentId, status) {
+    return await apiRequest(`/admin/hero-sms/purchased-numbers/${encodeURIComponent(rentId)}/resend`, {
+      method: 'POST',
+      body: JSON.stringify({ status })
+    });
+  },
+
+  async getLinks(limit = 50, offset = 0) {
+    return await apiRequest(`/admin/hero-sms/links?limit=${limit}&offset=${offset}`);
+  },
+
+  async revokeLink(linkId) {
+    return await apiRequest(`/admin/hero-sms/links/${linkId}/revoke`, {
+      method: 'POST'
+    });
+  },
+
+  async deleteLink(linkId) {
+    return await apiRequest(`/admin/hero-sms/links/${linkId}`, {
+      method: 'DELETE'
+    });
+  },
+
+  async getAttempts(limit = 50) {
+    return await apiRequest(`/admin/hero-sms/attempts?limit=${limit}`);
+  },
+
+  async getAttemptEvents(attemptId) {
+    return await apiRequest(`/admin/hero-sms/attempts/${attemptId}/events`);
+  },
+
+  async getStats() {
+    return await apiRequest('/admin/hero-sms/stats');
+  },
+
+  async getLinkInfo(token) {
+    return await apiRequest(`/hero-sms/${encodeURIComponent(token)}/info`);
+  },
+
+  async start(token) {
+    return await apiRequest(`/hero-sms/${encodeURIComponent(token)}/start`, {
+      method: 'POST'
+    });
+  },
+
+  async getAttempt(token, attemptId) {
+    return await apiRequest(`/hero-sms/${encodeURIComponent(token)}/attempts/${attemptId}`);
+  }
+};
+
 export default {
   authApi,
   monitorApi,
@@ -997,5 +1089,6 @@ export default {
   maintenanceApi,
   pricingApi,
   paymentApi,
-  phoneSmsApi
+  phoneSmsApi,
+  heroSmsApi
 };

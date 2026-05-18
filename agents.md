@@ -339,3 +339,11 @@ spring.session.timeout=30m
 5. 接码流程采用短请求启动后台任务、前端轮询本系统状态；禁止在公开请求线程中阻塞轮询 120 秒。
 6. 新增或更新测试后再做验证；执行并报告 `mvn test`、`npm run build`，若 lint/typecheck 脚本不存在必须如实说明。
 7. 如果发现最终架构不可行或会破坏现有公共 API，先停止并说明原因，不硬写。
+
+---
+
+## HeroSMS 官方 API 参考
+
+用户提供的 HeroSMS 官方 API 内容已整理到 `docs/herosms-official-api-reference.md`。
+
+之后凡是涉及 HeroSMS 协议、接口参数、字段名、单位、错误码、返回结构、租号、续租、重发、状态轮询、active-list fallback、history/getHistory、getAllSms、Webhook 等问题，必须先查该文档，再查代码和事件日志。该文档没有覆盖或与线上实际返回冲突时，优先以 HeroSMS 官方文档或线上脱敏原始返回为准，并同步更新该文档。

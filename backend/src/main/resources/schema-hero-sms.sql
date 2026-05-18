@@ -1,0 +1,62 @@
+CREATE TABLE IF NOT EXISTS hero_sms_links (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    card_id BIGINT NOT NULL,
+    token_hash VARCHAR(128) NOT NULL UNIQUE,
+    token_suffix VARCHAR(12),
+    status VARCHAR(32) NOT NULL DEFAULT 'pending',
+    current_attempt_id BIGINT,
+    expires_at DATETIME NOT NULL,
+    membership_days INT NOT NULL DEFAULT 0,
+    revoked_at DATETIME,
+    used_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_hero_sms_links_card_id (card_id),
+    INDEX idx_hero_sms_links_status (status),
+    INDEX idx_hero_sms_links_expires_at (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS hero_sms_attempts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    link_id BIGINT NOT NULL,
+    activation_id VARCHAR(64),
+    provider_order_type VARCHAR(32) NOT NULL DEFAULT 'rent',
+    provider_order_id VARCHAR(64),
+    phone VARCHAR(32),
+    service_code VARCHAR(32) NOT NULL,
+    country_id VARCHAR(16) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'queued',
+    poll_count INT NOT NULL DEFAULT 0,
+    sms_code VARCHAR(64),
+    sms_content TEXT,
+    ignored_sms_code VARCHAR(64),
+    error_msg VARCHAR(500),
+    error_code VARCHAR(64),
+    ip_address VARCHAR(45),
+    finish_result VARCHAR(500),
+    first_sms_seconds INT,
+    rent_expires_at DATETIME,
+    started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_hero_sms_attempts_link_id (link_id),
+    INDEX idx_hero_sms_attempts_activation_id (activation_id),
+    INDEX idx_hero_sms_attempts_provider_order_id (provider_order_id),
+    INDEX idx_hero_sms_attempts_status (status),
+    INDEX idx_hero_sms_attempts_rent_expires_at (rent_expires_at),
+    INDEX idx_hero_sms_attempts_created_at (created_at),
+    CONSTRAINT fk_hero_sms_attempts_link FOREIGN KEY (link_id) REFERENCES hero_sms_links(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS hero_sms_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    attempt_id BIGINT NOT NULL,
+    event_type VARCHAR(64) NOT NULL,
+    raw_response TEXT,
+    duration_ms BIGINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_hero_sms_events_attempt_id (attempt_id),
+    INDEX idx_hero_sms_events_event_type (event_type),
+    CONSTRAINT fk_hero_sms_events_attempt FOREIGN KEY (attempt_id) REFERENCES hero_sms_attempts(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
