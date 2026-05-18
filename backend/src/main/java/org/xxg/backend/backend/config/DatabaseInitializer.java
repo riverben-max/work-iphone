@@ -1,12 +1,17 @@
 package org.xxg.backend.backend.config;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-import jakarta.annotation.PostConstruct;
 import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 
 @Configuration
 public class DatabaseInitializer {
@@ -16,107 +21,89 @@ public class DatabaseInitializer {
 
     @PostConstruct
     public void init() {
+        runSchema("advanced", "schema-advanced.sql");
+        runSchema("phone SMS", "schema-phone-sms.sql");
+        runSchema("HeroSMS", "schema-hero-sms.sql");
+        runSchema("Spring Session", "schema-spring-session.sql");
+
+        runLegacyMigrations();
+        updateCardColumns();
+        migratePlaintextAdminPasswords();
+    }
+
+    private void runSchema(String label, String resourceName) {
         try {
-            ResourceDatabasePopulator resourceDatabasePopulator = new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource("schema-advanced.sql"));
-            resourceDatabasePopulator.setContinueOnError(true);
-            resourceDatabasePopulator.execute(dataSource);
+            ResourceDatabasePopulator populator = new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource(resourceName));
+            populator.setContinueOnError(true);
+            populator.execute(dataSource);
         } catch (Exception e) {
-            System.err.println("Failed to initialize advanced schema: " + e.getMessage());
+            System.err.println("Failed to initialize " + label + " schema: " + e.getMessage());
         }
-        try {
-            ResourceDatabasePopulator phoneSmsPopulator = new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource("schema-phone-sms.sql"));
-            phoneSmsPopulator.setContinueOnError(true);
-            phoneSmsPopulator.execute(dataSource);
-        } catch (Exception e) {
-            System.err.println("Failed to initialize phone SMS schema: " + e.getMessage());
-        }
+    }
 
-        try (java.sql.Connection conn = dataSource.getConnection();
-             java.sql.Statement stmt = conn.createStatement()) {
-            stmt.execute("ALTER TABLE phone_card_bindings ADD COLUMN membership_days INT NOT NULL DEFAULT 0 AFTER expires_at");
-            System.out.println("Successfully added phone_card_bindings.membership_days column.");
-        } catch (Exception e) {
-            System.out.println("phone_card_bindings.membership_days migration skipped: " + e.getMessage());
-        }
+    private void runLegacyMigrations() {
+        executeMigration("phone_card_bindings.membership_days",
+                "ALTER TABLE phone_card_bindings ADD COLUMN membership_days INT NOT NULL DEFAULT 0 AFTER expires_at");
+        executeMigration("phone_card_bindings.success_count",
+                "ALTER TABLE phone_card_bindings ADD COLUMN success_count INT NOT NULL DEFAULT 0 AFTER membership_days");
+        executeMigration("phone_card_bindings.max_success_count",
+                "ALTER TABLE phone_card_bindings ADD COLUMN max_success_count INT NOT NULL DEFAULT 2 AFTER success_count");
+        executeMigration("phone_card_bindings success_count backfill",
+                "UPDATE phone_card_bindings SET success_count = 1 WHERE status = 'used' AND success_count = 0");
 
-        try (java.sql.Connection conn = dataSource.getConnection();
-             java.sql.Statement stmt = conn.createStatement()) {
-            stmt.execute("ALTER TABLE phone_card_bindings ADD COLUMN success_count INT NOT NULL DEFAULT 0 AFTER membership_days");
-            System.out.println("Successfully added phone_card_bindings.success_count column.");
-        } catch (Exception e) {
-            System.out.println("phone_card_bindings.success_count migration skipped: " + e.getMessage());
-        }
+        executeMigration("hero_sms_attempts.provider_order_type",
+                "ALTER TABLE hero_sms_attempts ADD COLUMN provider_order_type VARCHAR(32) NOT NULL DEFAULT 'rent' AFTER activation_id");
+        executeMigration("hero_sms_attempts.provider_order_id",
+                "ALTER TABLE hero_sms_attempts ADD COLUMN provider_order_id VARCHAR(64) AFTER provider_order_type");
+        executeMigration("hero_sms_attempts.rent_expires_at",
+                "ALTER TABLE hero_sms_attempts ADD COLUMN rent_expires_at DATETIME AFTER first_sms_seconds");
+        executeMigration("hero_sms_attempts.ignored_sms_code",
+                "ALTER TABLE hero_sms_attempts ADD COLUMN ignored_sms_code VARCHAR(64) AFTER sms_content");
+        executeMigration("idx_hero_sms_attempts_provider_order_id",
+                "CREATE INDEX idx_hero_sms_attempts_provider_order_id ON hero_sms_attempts(provider_order_id)");
+        executeMigration("idx_hero_sms_attempts_rent_expires_at",
+                "CREATE INDEX idx_hero_sms_attempts_rent_expires_at ON hero_sms_attempts(rent_expires_at)");
+    }
 
-        try (java.sql.Connection conn = dataSource.getConnection();
-             java.sql.Statement stmt = conn.createStatement()) {
-            stmt.execute("ALTER TABLE phone_card_bindings ADD COLUMN max_success_count INT NOT NULL DEFAULT 2 AFTER success_count");
-            System.out.println("Successfully added phone_card_bindings.max_success_count column.");
+    private void executeMigration(String label, String sql) {
+        try (Connection conn = dataSource.getConnection();
+             Statement stmt = conn.createStatement()) {
+            stmt.execute(sql);
+            System.out.println("Migration applied: " + label);
         } catch (Exception e) {
-            System.out.println("phone_card_bindings.max_success_count migration skipped: " + e.getMessage());
+            System.out.println("Migration skipped: " + label + " - " + e.getMessage());
         }
+    }
 
-        try (java.sql.Connection conn = dataSource.getConnection();
-             java.sql.Statement stmt = conn.createStatement()) {
-            stmt.execute("UPDATE phone_card_bindings SET success_count = 1 WHERE status = 'used' AND success_count = 0");
-        } catch (Exception e) {
-            System.out.println("phone_card_bindings success_count backfill skipped: " + e.getMessage());
-        }
-        
-        // Force update columns to ensure length is sufficient (in case schema.sql didn't run or was old)
-        try {
-            java.sql.Connection conn = dataSource.getConnection();
-            java.sql.Statement stmt = conn.createStatement();
-            try {
-                stmt.execute("ALTER TABLE cards MODIFY COLUMN card_key VARCHAR(512)");
-                stmt.execute("ALTER TABLE cards MODIFY COLUMN encrypted_key VARCHAR(255)");
-                stmt.execute("ALTER TABLE cards MODIFY COLUMN encryption_type VARCHAR(50)");
-                System.out.println("Successfully updated cards table columns.");
-            } catch (Exception e) {
-                System.out.println("Column update might have failed (ignore if already updated): " + e.getMessage());
-            } finally {
-                stmt.close();
-                conn.close();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    private void updateCardColumns() {
+        executeMigration("cards.card_key length", "ALTER TABLE cards MODIFY COLUMN card_key VARCHAR(512)");
+        executeMigration("cards.encrypted_key length", "ALTER TABLE cards MODIFY COLUMN encrypted_key VARCHAR(255)");
+        executeMigration("cards.encryption_type length", "ALTER TABLE cards MODIFY COLUMN encryption_type VARCHAR(50)");
+    }
 
-        // Migrate plaintext passwords in admins table
-        try {
-            java.sql.Connection conn = dataSource.getConnection();
-            java.sql.Statement stmt = conn.createStatement();
-            java.sql.ResultSet rs = stmt.executeQuery("SELECT id, password FROM admins");
-            
-            org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
-            
+    private void migratePlaintextAdminPasswords() {
+        try (Connection conn = dataSource.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT id, password FROM admins")) {
+            BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
             while (rs.next()) {
                 long id = rs.getLong("id");
-                String pwd = rs.getString("password");
-                
-                // Simple check: if password length < 50, it's likely plaintext (BCrypt is 60 chars)
-                // Or if it doesn't start with $2a$ or $2y$
-                boolean isPlain = false;
-                if (pwd == null || pwd.length() < 50) {
-                    isPlain = true;
-                } else if (!pwd.startsWith("$2a$") && !pwd.startsWith("$2y$")) {
-                    isPlain = true;
-                }
-                
-                if (isPlain) {
-                    String newHash = encoder.encode(pwd);
-                    java.sql.PreparedStatement ps = conn.prepareStatement("UPDATE admins SET password = ? WHERE id = ?");
-                    ps.setString(1, newHash);
-                    ps.setLong(2, id);
-                    ps.executeUpdate();
-                    ps.close();
+                String password = rs.getString("password");
+                if (isPlainPassword(password)) {
+                    try (PreparedStatement ps = conn.prepareStatement("UPDATE admins SET password = ? WHERE id = ?")) {
+                        ps.setString(1, encoder.encode(password));
+                        ps.setLong(2, id);
+                        ps.executeUpdate();
+                    }
                     System.out.println("Migrated plaintext password for admin id: " + id);
                 }
             }
-            rs.close();
-            stmt.close();
-            conn.close();
         } catch (Exception e) {
-             System.out.println("Password migration check failed: " + e.getMessage());
+            System.out.println("Password migration check failed: " + e.getMessage());
         }
+    }
+
+    private boolean isPlainPassword(String password) {
+        return password == null || password.length() < 50 || (!password.startsWith("$2a$") && !password.startsWith("$2y$"));
     }
 }
